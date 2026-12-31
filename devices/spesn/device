@@ -1,0 +1,8 @@
+# Xiaomi Redmi Note 11 (spesn) — SM6225 (Snapdragon 680)
+name='Xiaomi Redmi Note 11'
+vendor=qcom
+soc=sm6225
+# Boot image header v4 (ABL Xiaomi mengabaikan v1/v2); ramdisk kosong di boot,
+# sama seperti alur bringup/build.sh lama. Belum diverifikasi terhadap
+# devices/boot/* — sementara pakai adapter android-gki (layout boot+init_boot).
+boot=android-gki
