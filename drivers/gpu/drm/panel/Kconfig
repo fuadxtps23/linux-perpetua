@@ -1716,4 +1716,20 @@ config DRM_PANEL_MOTOROLA_BERLNA_TIANMA
 	  Built in only: the supplies it keeps enabled across a rebind
 	  would be lost if it were unloaded.
 
+config DRM_PANEL_SAMSUNG_S6E3FC_UNKNOWN
+	tristate "Samsung S6E3FC-based Unknown DSI panel"
+	depends on GPIOLIB
+	depends on OF
+	depends on DRM_MIPI_DSI
+	depends on BACKLIGHT_CLASS_DEVICE
+	help
+	  Say Y or M here if you want to enable support for the
+	  Samsung S6E3FC-based Unknown MIPI DSI 1080x2400
+	  AMOLED 90Hz 6.43 inch panel.
+	  This panel is known as k7_38_0c_0a by Xiaomi and used
+	  in, at least, the following devices:
+
+	    Xiaomi Redmi Note 11
+	    Xiaomi Redmi Note 11 NFC
+
 endmenu
