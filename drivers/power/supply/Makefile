@@ -153,3 +153,7 @@ obj-$(CONFIG_BATTERY_QCOM_FG)	+= qcom_fg.o
 obj-$(CONFIG_MACSMC_POWER)	+= macsmc-power.o
 obj-$(CONFIG_CHARGER_MAX77759)	+= max77759_charger.o
 obj-$(CONFIG_BATTERY_BARBET)	+= barbet_battery.o
+obj-$(CONFIG_CHARGER_SC8551)	+= sc8551_charger.o
+obj-$(CONFIG_PMIC_VOTER)	+= pmic-voter.o
+obj-y				+= battery_secret/
+obj-y				+= nopmi/

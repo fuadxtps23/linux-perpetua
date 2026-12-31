@@ -102,6 +102,7 @@ struct bq25890_state {
 	u8 boost_fault;
 	u8 bat_fault;
 	u8 ntc_fault;
+	u8 vbus_type;
 };
 
 struct bq25890_device {
@@ -125,6 +126,7 @@ struct bq25890_device {
 	bool skip_reset;
 	bool read_back_init_data;
 	bool force_hiz;
+	bool enable_auto_dpdm;
 	u32 pump_express_vbus_max;
 	u32 iinlim_percentage;
 	enum bq25890_chip_version chip_version;
@@ -485,6 +487,57 @@ static void bq25890_update_state(struct bq25890_device *bq,
 			ret, !ret, 25000, 1000000);
 }
 
+/* VBUS_STAT (REG0B[7:5]) values, TI BQ25890 family. Same encoding as
+ * the downstream bq2589x driver decodes. */
+enum bq25890_vbus_type {
+	BQ25890_VBUS_NONE = 0,
+	BQ25890_VBUS_SDP,
+	BQ25890_VBUS_CDP,
+	BQ25890_VBUS_DCP,
+	BQ25890_VBUS_HVDCP,
+	BQ25890_VBUS_UNKNOWN,
+	BQ25890_VBUS_NONSTD,
+	BQ25890_VBUS_OTG,
+};
+
+/* Adapter type from the hardware D+/D- detection (requires
+ * ti,enable-auto-dpdm). Returns a POWER_SUPPLY_USB_TYPE_* value;
+ * UNKNOWN while unplugged, detecting, or in OTG/boost mode. */
+static int bq25890_get_usb_type(struct bq25890_device *bq,
+				struct bq25890_state *state)
+{
+	int ret;
+
+	ret = bq25890_field_read(bq, F_OTG_CFG);
+	if (ret == 1)
+		return POWER_SUPPLY_USB_TYPE_UNKNOWN;
+
+	if (!state->online)
+		return POWER_SUPPLY_USB_TYPE_UNKNOWN;
+
+	switch (state->vbus_type) {
+	case BQ25890_VBUS_SDP:
+		return POWER_SUPPLY_USB_TYPE_SDP;
+	case BQ25890_VBUS_CDP:
+		return POWER_SUPPLY_USB_TYPE_CDP;
+	case BQ25890_VBUS_DCP:
+	case BQ25890_VBUS_HVDCP:
+		/* No HVDCP member in enum power_supply_usb_type;
+		 * same current class as DCP. */
+		return POWER_SUPPLY_USB_TYPE_DCP;
+	case BQ25890_VBUS_NONSTD:
+	case BQ25890_VBUS_UNKNOWN:
+		/* Wall bricks that do not complete a BC1.2 signature (spesn's
+		 * Xiaomi 33 W adapter reports VBUS_STAT=101, i.e. "adapter,
+		 * unknown type", at 5 V) are still dedicated chargers, not USB
+		 * hosts: classify as DCP so consumers apply a wall-charger
+		 * input limit instead of the 500 mA SDP default. */
+		return POWER_SUPPLY_USB_TYPE_DCP;
+	default:
+		return POWER_SUPPLY_USB_TYPE_UNKNOWN;
+	}
+}
+
 static int bq25890_power_supply_get_property(struct power_supply *psy,
 					     enum power_supply_property psp,
 					     union power_supply_propval *val)
@@ -675,6 +728,10 @@ static int bq25890_power_supply_get_property(struct power_supply *psy,
 		val->intval = bq25890_find_val(ret, TBL_TSPCT);
 		break;
 
+	case POWER_SUPPLY_PROP_USB_TYPE:
+		val->intval = bq25890_get_usb_type(bq, &state);
+		break;
+
 	default:
 		return -EINVAL;
 	}
@@ -794,7 +851,8 @@ static int bq25890_get_chip_state(struct bq25890_device *bq,
 		{F_BOOST_FAULT, &state->boost_fault},
 		{F_BAT_FAULT,	&state->bat_fault},
 		{F_CHG_FAULT,	&state->chrg_fault},
-		{F_NTC_FAULT,	&state->ntc_fault}
+		{F_NTC_FAULT,	&state->ntc_fault},
+		{F_VBUS_STAT,	&state->vbus_type}
 	};
 
 	for (i = 0; i < ARRAY_SIZE(state_fields); i++) {
@@ -818,6 +876,7 @@ static irqreturn_t __bq25890_handle_irq(struct bq25890_device *bq)
 {
 	bool adc_conv_rate, new_adc_conv_rate;
 	struct bq25890_state new_state;
+	u8 old_vbus_type = bq->state.vbus_type;
 	int ret;
 
 	ret = bq25890_get_chip_state(bq, &new_state);
@@ -849,6 +908,26 @@ static irqreturn_t __bq25890_handle_irq(struct bq25890_device *bq)
 	}
 
 	bq->state = new_state;
+
+	/*
+	 * A NONSTD adapter is a dedicated brick: the chip comes out of reset
+	 * with the SDP-class IINLIM default (500 mA), which caps charging at
+	 * ~2.5 W because this part (BQ25890) has no external_power_changed
+	 * hook to raise it later. Apply the full input limit on plug-in.
+	 */
+	if (new_state.online && !new_state.hiz &&
+	    (new_state.vbus_type == BQ25890_VBUS_NONSTD ||
+	     new_state.vbus_type == BQ25890_VBUS_UNKNOWN) &&
+	    new_state.vbus_type != old_vbus_type) {
+		ret = bq25890_field_write(bq, F_IINLIM,
+				bq25890_charger_get_scaled_iinlim_regval(bq,
+									 2000000));
+		if (ret < 0)
+			goto error;
+		dev_info(bq->dev, "non-BC1.2 adapter (VBUS_STAT=%u): IINLIM raised to 2 A\n",
+			 new_state.vbus_type);
+	}
+
 	power_supply_changed(bq->charger);
 
 	return IRQ_HANDLED;
@@ -965,6 +1044,17 @@ static int bq25890_hw_init(struct bq25890_device *bq)
 		return ret;
 	}
 
+	/* Run D+/D- detection in hardware when requested (e.g. Xiaomi
+	 * spes boards set ti,enable-auto-dpdm); the result lands in
+	 * VBUS_STAT and is reported via POWER_SUPPLY_PROP_USB_TYPE. */
+	if (bq->enable_auto_dpdm) {
+		ret = bq25890_field_write(bq, F_AUTO_DPDM_EN, 1);
+		if (ret < 0) {
+			dev_dbg(bq->dev, "Enabling auto DPDM failed %d\n", ret);
+			return ret;
+		}
+	}
+
 	/* initialize currents/voltages and other parameters */
 	ret = bq25890_rw_init_data(bq);
 	if (ret)
@@ -1003,6 +1093,7 @@ static const enum power_supply_property bq25890_power_supply_props[] = {
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_TEMP,
+	POWER_SUPPLY_PROP_USB_TYPE,
 };
 
 static char *bq25890_charger_supplied_to[] = {
@@ -1011,6 +1102,10 @@ static char *bq25890_charger_supplied_to[] = {
 
 static const struct power_supply_desc bq25890_power_supply_desc = {
 	.type = POWER_SUPPLY_TYPE_USB,
+	.usb_types = BIT(POWER_SUPPLY_USB_TYPE_UNKNOWN) |
+		     BIT(POWER_SUPPLY_USB_TYPE_SDP) |
+		     BIT(POWER_SUPPLY_USB_TYPE_CDP) |
+		     BIT(POWER_SUPPLY_USB_TYPE_DCP),
 	.properties = bq25890_power_supply_props,
 	.num_properties = ARRAY_SIZE(bq25890_power_supply_props),
 	.get_property = bq25890_power_supply_get_property,
@@ -1297,6 +1392,11 @@ static int bq25890_get_chip_version(struct bq25890_device *bq)
 		bq->chip_version = BQ25890;
 		break;
 
+	case 1:
+		pr_info("%d", rev);
+		bq->chip_version = BQ25890;
+		break;
+
 	/* BQ25892 and BQ25896 share same ID 0 */
 	case BQ25896_ID:
 		switch (rev) {
@@ -1442,6 +1542,7 @@ static int bq25890_fw_probe(struct bq25890_device *bq)
 
 	init->ilim_en = device_property_read_bool(bq->dev, "ti,use-ilim-pin");
 	init->boostf = device_property_read_bool(bq->dev, "ti,boost-low-freq");
+	bq->enable_auto_dpdm = device_property_read_bool(bq->dev, "ti,enable-auto-dpdm");
 
 	return 0;
 }
@@ -1465,7 +1566,7 @@ static int bq25890_probe(struct i2c_client *client)
 	struct bq25890_device *bq;
 	int ret;
 
-	bq = devm_kzalloc_obj(dev, *bq);
+	bq = devm_kzalloc(dev, sizeof(*bq), GFP_KERNEL);
 	if (!bq)
 		return -ENOMEM;
 
@@ -1590,7 +1691,7 @@ static int bq25890_suspend(struct device *dev)
 	struct bq25890_device *bq = dev_get_drvdata(dev);
 
 	/*
-	 * If charger is removed, while in suspend, make sure ADC is disabled
+	 * If charger is removed, while in suspend, make sure ADC is diabled
 	 * since it consumes slightly more power.
 	 */
 	return bq25890_field_write(bq, F_CONV_RATE, 0);
