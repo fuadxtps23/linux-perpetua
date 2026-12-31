@@ -3244,6 +3244,15 @@ static int qca_serdev_probe(struct serdev_device *serdev)
 
 	hdev = qcadev->serdev_hu.hdev;
 
+	if (qcadev->btsoc_type == QCA_WCN3950) {
+		/* WCN3950 advertises LMP_SYNC_TRAIN in the local extended
+		 * features page 2, but rejects HCI_OP_READ_SYNC_TRAIN_PARAMS
+		 * with "Unknown HCI Command" (status 0x01), which aborts the
+		 * whole init sequence. Ignore page 2, same as RTL8723CS.
+		 */
+		hci_set_quirk(hdev, HCI_QUIRK_BROKEN_LOCAL_EXT_FEATURES_PAGE_2);
+	}
+
 	if (power_ctrl_enabled) {
 		hci_set_quirk(hdev, HCI_QUIRK_NON_PERSISTENT_SETUP);
 		hdev->shutdown = qca_hci_shutdown;
