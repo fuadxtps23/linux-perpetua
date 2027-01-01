@@ -1150,7 +1150,7 @@
 		pinctrl-names = "default";
 		pinctrl-0 = <&bq2589x_int_default>;
 
-		ti,charge-current = <2000000>;      /* 2A in µA */
+		ti,charge-current = <3500000>;      /* 3.5A in µA, reached at 9V input */
 		ti,battery-regulation-voltage = <4450000>; /* 4.45V in µV */
 		ti,termination-current = <256000>;  /* 256mA in µA */
 		ti,precharge-current = <128000>;    /* 128mA in µA */

@@ -14,7 +14,7 @@
 /* Fallbacks used when an election has no active votes. They match the
  * downstream bq2589x DT (charge-current 2000mA) and the nopmi DT
  * (qcom,fv-max-uv 4400000) for these boards. */
-#define NOPMI_DEFAULT_FCC_MA		2000
+#define NOPMI_DEFAULT_FCC_MA		3500
 #define NOPMI_DEFAULT_ICL_MA		2000
 #define NOPMI_DEFAULT_FV_MV		4400
 
