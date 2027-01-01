@@ -289,145 +289,37 @@
 	};
 };
 
-/* Start Fallback Clocks */
-/* For anyone reading this, please don't waste much time on this:
- * 	I do not know of a simple solution to the clock problems,
- * 	and manually adjusting them like this seems to fix the issue,
- * 	so don't touch these unless you plan on adding more.
- */
 &soc {
-	cam_sensor_tfe_cphy_rx_clock_source: regulator-cam-sensor-tfe-cphy-rx-clock-source {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_tfe_cphy_rx_clock_source";
-		regulator-always-on;
-		clocks = <&gcc GCC_CAMSS_TFE_CPHY_RX_CLK_SRC>;
-		clock-names = "tfe_cphy_rx_clk_src";
-		assigned-clocks = <&gcc GCC_CAMSS_TFE_CPHY_RX_CLK_SRC>;
-		assigned-clock-rates = <0xf424000>;
-	};
-
-	cam_sensor_tfe0_clock_source: regulator-cam-sensor-tfe0-clock-source {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_tfe0_clock_source";
-		regulator-always-on;
-		regulator-boot-on;
-		clocks = <&gcc GCC_CAMSS_TFE_0_CLK_SRC>;
-		clock-names = "tfe0_src";
-		assigned-clocks = <&gcc GCC_CAMSS_TFE_0_CLK_SRC>;
-		assigned-clock-rates = <0x11e1a300>;
-	};
-
-	cam_sensor_tfe1_clock_source: regulator-cam-sensor-tfe1-clock-source {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_tfe1_clock_source";
-		regulator-always-on;
-		regulator-boot-on;
-		clocks = <&gcc GCC_CAMSS_TFE_1_CLK_SRC>;
-		clock-names = "tfe1_src";
-		assigned-clocks = <&gcc GCC_CAMSS_TFE_1_CLK_SRC>;
-		assigned-clock-rates = <0x11e1a300>;
-	};
-
-	cam_sensor_tfe2_clock_source: regulator-cam-sensor-tfe2-clock-source {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_tfe2_clock_source";
-		regulator-always-on;
-		regulator-boot-on;
-		clocks = <&gcc GCC_CAMSS_TFE_2_CLK_SRC>;
-		clock-names = "tfe2_src";
-		assigned-clocks = <&gcc GCC_CAMSS_TFE_2_CLK_SRC>;
-		assigned-clock-rates = <0x11e1a300>;
-	};
-
-	cam_sensor_mclk_gpio: regulator-cam-sensor-mclk-gpio {
-		compatible = "regulator-gpio";
-		regulator-name = "cam_sensor_mclk_gpio";
-		regulator-always-on;
-		regulator-boot-on;
-		gpios = <&tlmm 20 0
-			 &tlmm 21 0
-			 &tlmm 27 0
-			 &tlmm 28 0>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&cam_sensor_mclk0_default &cam_sensor_mclk1_default
-		&cam_sensor_mclk2_default &cam_sensor_mclk3_default>;
-	};
-
-	cam_sensor_mclk0_clock: regulator-cam-sensor-mclk0-clock {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_mclk0_clock";
-		regulator-always-on;
-		regulator-boot-on;
-
-		clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
-		clock-names = "mclk0";
-
-		assigned-clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
-		assigned-clock-rates = <24000000>;
-	};
-
-	cam_sensor_mclk1_clock: regulator-cam-sensor-mclk1-clock {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_mclk1_clock";
-		regulator-always-on;
-		regulator-boot-on;
-
-		clocks = <&gcc GCC_CAMSS_MCLK1_CLK>;
-		clock-names = "mclk1";
-
-		assigned-clocks = <&gcc GCC_CAMSS_MCLK1_CLK>;
-		assigned-clock-rates = <19200000>;
-	};
-
-	cam_sensor_mclk2_clock: regulator-cam-sensor-mclk2-clock {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_mclk2_clock";
-		regulator-always-on;
-		regulator-boot-on;
-
-		clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
-		clock-names = "mclk2";
-
-		assigned-clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
-		assigned-clock-rates = <19200000>;
-	};
-
-	cam_sensor_mclk3_clock: regulator-cam-sensor-mclk3-clock {
-		compatible = "regulator-fixed-clock";
-		regulator-name = "cam_sensor_mclk3_clock";
-		regulator-always-on;
-		regulator-boot-on;
-
-		clocks = <&gcc GCC_CAMSS_MCLK3_CLK>;
-		clock-names = "mclk3";
-
-		assigned-clocks = <&gcc GCC_CAMSS_MCLK3_CLK>;
-		assigned-clock-rates = <19200000>;
-	};
-
-	cam_sensor_vaf_rear0: regulator-cam-sensor-vaf-rear0 {
+	/* Stock CAM_MACRO_EXTRA / CUSTOM_GPIO1: VIO of the cameras */
+	vreg_cam_vio: regulator-cam-vio {
 		compatible = "regulator-fixed";
-		regulator-name = "cam_sensor_vaf_rear0";
-		gpio = <&tlmm 102 0>;
+		regulator-name = "cam_vio";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-enable-ramp-delay = <1000>;
+		gpio = <&tlmm 66 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
-		regulator-always-on;
-		regulator-boot-on;
+		pinctrl-0 = <&cam_vio_default>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&cam_sensor_rear0_vaf_default>;
 	};
 
-	cam_sensor_rear23_vio: regulator-cam-sensor-rear23-vio {
+	/*
+	 * Not a supply: the select line of the switch that gives CSIPHY2 to
+	 * the ultrawide camera (high) or the front one (low). Stock raises it
+	 * in the ultrawide's power sequence, and so does this, as its VIO.
+	 */
+	cam_csi_mux_sel: regulator-cam-csi-mux-sel {
 		compatible = "regulator-fixed";
-		regulator-name = "cam_sensor_rear23_vio";
-		gpio = <&tlmm 66 0>;
+		regulator-name = "cam_csi_mux_sel";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&tlmm 103 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
-		regulator-always-on;
-		regulator-boot-on;
+		vin-supply = <&vreg_cam_vio>;
+		pinctrl-0 = <&cam_csi_mux_default>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&cam_sensor_rear23_vio_default>;
 	};
 };
-/* End Fallback Clocks */
 
 &soc {
 	rxmacro: codec@a600000 {
@@ -927,54 +819,101 @@
 		input-enable;
 	};
 
-	cam_sensor_mclk0_default: cam-sensor-mclk0-default {
-		pins = "gpio20";
-		function = "cam_mclk";
+	cci_default: cci-default-state {
+		pins = "gpio22", "gpio23", "gpio29", "gpio30";
+		function = "cci_i2c";
 		drive-strength = <2>;
-		bias-disable;
+		bias-pull-up;
 	};
 
-	cam_sensor_mclk1_default: cam-sensor-mclk1-default {
-		pins = "gpio21";
-		function = "cam_mclk";
+	cci_sleep: cci-sleep-state {
+		pins = "gpio22", "gpio23", "gpio29", "gpio30";
+		function = "cci_i2c";
 		drive-strength = <2>;
-		bias-disable;
+		bias-pull-down;
 	};
 
-	cam_sensor_mclk2_default: cam-sensor-mclk2-default {
-		pins = "gpio27";
-		function = "cam_mclk";
-		drive-strength = <2>;
-		bias-disable;
-	};
-
-	cam_sensor_mclk3_default: cam-sensor-mclk3-default {
-		pins = "gpio28";
-		function = "cam_mclk";
-		drive-strength = <2>;
-		bias-disable;
-	};
-
-	cam_sensor_rear0_reset_default: cam-sensor-rear0-reset-default {
-		pins = "gpio18";
-		function = "gpio";
-		drive-strength = <2>;
-		bias-disable;
-	};
-
-	cam_sensor_rear0_vaf_default: cam-sendor-rear0-vaf-default {
-		pins = "gpio102";
-		function = "gpio";
-		drive-strength = <2>;
-		bias-disable;
-		output-high;
-	};
-
-	cam_sensor_rear23_vio_default: cam-sensor-rear23-vio-default {
+	cam_vio_default: cam-vio-default-state {
 		pins = "gpio66";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-disable;
+	};
+
+	cam_csi_mux_default: cam-csi-mux-default-state {
+		/* MCLK2 clocks both cameras behind the switch */
+		mclk-pins {
+			pins = "gpio27";
+			function = "cam_mclk";
+			drive-strength = <2>;
+			bias-disable;
+		};
+
+		/* Output enable, active low */
+		oe-pins {
+			pins = "gpio101";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-disable;
+			output-low;
+		};
+
+		sel-pins {
+			pins = "gpio103";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+
+	cam_front_default: cam-front-default-state {
+		reset-pins {
+			pins = "gpio24";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+
+	cam_ultrawide_default: cam-ultrawide-default-state {
+		reset-pins {
+			pins = "gpio19";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+
+	cam_macro_default: cam-macro-default-state {
+		mclk-pins {
+			pins = "gpio28";
+			function = "cam_mclk";
+			drive-strength = <2>;
+			bias-disable;
+		};
+
+		reset-pins {
+			pins = "gpio68";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-disable;
+		};
+	};
+
+	cam_depth_default: cam-depth-default-state {
+		mclk-pins {
+			pins = "gpio21";
+			function = "cam_mclk";
+			drive-strength = <2>;
+			bias-disable;
+		};
+
+		reset-pins {
+			pins = "gpio65";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-disable;
+		};
 	};
 
 	wl2866d_default: wl2866d-default {
@@ -1046,39 +985,32 @@
 	#size-cells = <0>;
 
 	wl2866d: pmic@28 {
-		compatible = "ovti,wl2866d";
+		compatible = "willsemi,wl2866d";
 		reg = <0x28>;
 		enable-gpios = <&tlmm 26 GPIO_ACTIVE_HIGH>;
 		pinctrl-0 = <&wl2866d_default>;
 		pinctrl-names = "default";
 
 		regulators {
-			wl2866d_dvdd1: dvdd1 {
-				regulator-name = "dvdd1";
+			/* Ultrawide core */
+			vreg_cam_dvdd1: ldo1 {
+				regulator-name = "cam_ldo1";
 				regulator-min-microvolt = <1200000>;
 				regulator-max-microvolt = <1200000>;
-				regulator-always-on;
 			};
 
-			wl2866d_dvdd2: dvdd2 {
-				regulator-name = "dvdd2";
+			/* Front core */
+			vreg_cam_dvdd2: ldo2 {
+				regulator-name = "cam_ldo2";
 				regulator-min-microvolt = <1050000>;
 				regulator-max-microvolt = <1050000>;
-				regulator-always-on;
 			};
 
-			wl2866d_avdd1: avdd1 {
-				regulator-name = "avdd1";
+			/* Analog supply of all four cameras */
+			vreg_cam_avdd1: ldo3 {
+				regulator-name = "cam_ldo3";
 				regulator-min-microvolt = <2800000>;
 				regulator-max-microvolt = <2800000>;
-				regulator-always-on;
-			};
-
-			wl2866d_avdd2: avdd2 {
-				regulator-name = "avdd2";
-				regulator-min-microvolt = <2800000>;
-				regulator-max-microvolt = <2800000>;
-				regulator-always-on;
 			};
 		};
 	};
@@ -1650,52 +1582,189 @@
 	};
 };
 
+/*
+ * Cameras, from stock's SPESN device tree overlay and module data. The 50 MP
+ * main camera (S5KJN1, CSIPHY0) is left out: this phone's is torn off. Stock
+ * clocks the sensors at 19.2 MHz; the drivers' settings are for 24 MHz.
+ * Each rotation is 180 degrees from stock's roll, as which all were upside
+ * down.
+ */
 &cci {
+	pinctrl-0 = <&cci_default>;
+	pinctrl-1 = <&cci_sleep>;
+	pinctrl-names = "default", "sleep";
 	status = "okay";
 };
 
 &cci_i2c0 {
-	camera@10 {
-		compatible = "samsung,s5kjn1";
-		reg = <0x10>;
+	clock-frequency = <400000>;
+	vbus-supply = <&vreg_cam_vio>;
 
-		pinctrl-0 = <&cam_sensor_rear0_reset_default>;
+	cam_macro: camera@37 {
+		compatible = "galaxycore,gc02m1";
+		reg = <0x37>;
+
+		clocks = <&gcc GCC_CAMSS_MCLK3_CLK>;
+		assigned-clocks = <&gcc GCC_CAMSS_MCLK3_CLK>;
+		assigned-clock-rates = <24000000>;
+		power-domains = <&gcc GCC_CAMSS_TOP_GDSC>;
+
+		reset-gpios = <&tlmm 68 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_macro_default>;
 		pinctrl-names = "default";
 
-		reset-gpios = <&tlmm 18 GPIO_ACTIVE_LOW>;
+		avdd-supply = <&vreg_cam_avdd1>;
+		dovdd-supply = <&vreg_cam_vio>;
 
-		vdda-supply  = <&wl2866d_avdd1>;   /* 2800 mV analog */
-		vddd-supply  = <&wl2866d_dvdd2>;   /* 1050 mV digital */
-		afvdd-supply = <&wl2866d_avdd2>;   /* 2800 mV autofocus */
-
-		clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
-		clock-names = "mclk";
-		assigned-clocks = <&gcc GCC_CAMSS_MCLK0_CLK>;
-		assigned-clock-rates = <24000000>;
+		orientation = <1>;
+		rotation = <90>;
 
 		port {
-			s5kjn1_ep: endpoint {
+			cam_macro_out: endpoint {
+				data-lanes = <1>;
+				link-frequencies = /bits/ 64 <336000000>;
+				remote-endpoint = <&camss_macro_in>;
+			};
+		};
+	};
+};
+
+&cci_i2c1 {
+	clock-frequency = <400000>;
+	vbus-supply = <&vreg_cam_vio>;
+
+	cam_front: camera@10 {
+		compatible = "samsung,s5k3l6";
+		reg = <0x10>;
+
+		clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
+		assigned-clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
+		assigned-clock-rates = <24000000>;
+		power-domains = <&gcc GCC_CAMSS_TOP_GDSC>;
+
+		reset-gpios = <&tlmm 24 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_front_default>;
+		pinctrl-names = "default";
+
+		vddio-supply = <&vreg_cam_vio>;
+		vdda-supply = <&vreg_cam_avdd1>;
+		vddd-supply = <&vreg_cam_dvdd2>;
+
+		orientation = <0>;
+		rotation = <90>;
+
+		port {
+			cam_front_out: endpoint {
 				data-lanes = <1 2 3 4>;
-				link-frequencies = /bits/ 64 <700000000>;
-				remote-endpoint = <&csiphy0_ep>;
+				link-frequencies = /bits/ 64 <600000000>;
+				remote-endpoint = <&camss_front_in>;
+			};
+		};
+	};
+
+	cam_ultrawide: camera@31 {
+		compatible = "galaxycore,gc08a3";
+		reg = <0x31>;
+
+		clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
+		assigned-clocks = <&gcc GCC_CAMSS_MCLK2_CLK>;
+		assigned-clock-rates = <24000000>;
+		power-domains = <&gcc GCC_CAMSS_TOP_GDSC>;
+
+		reset-gpios = <&tlmm 19 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_ultrawide_default>;
+		pinctrl-names = "default";
+
+		dovdd-supply = <&cam_csi_mux_sel>;
+		avdd-supply = <&vreg_cam_avdd1>;
+		dvdd-supply = <&vreg_cam_dvdd1>;
+
+		orientation = <1>;
+		rotation = <270>;
+
+		port {
+			cam_ultrawide_out: endpoint {
+				data-lanes = <1 2 3 4>;
+				link-frequencies = /bits/ 64 <336000000 207000000>;
+				remote-endpoint = <&camss_ultrawide_in>;
+			};
+		};
+	};
+
+	cam_depth: camera@3c {
+		compatible = "ovti,ov02b1b";
+		reg = <0x3c>;
+
+		clocks = <&gcc GCC_CAMSS_MCLK1_CLK>;
+		clock-names = "eclk";
+		assigned-clocks = <&gcc GCC_CAMSS_MCLK1_CLK>;
+		assigned-clock-rates = <24000000>;
+		power-domains = <&gcc GCC_CAMSS_TOP_GDSC>;
+
+		reset-gpios = <&tlmm 65 GPIO_ACTIVE_LOW>;
+		pinctrl-0 = <&cam_depth_default>;
+		pinctrl-names = "default";
+
+		dovdd-supply = <&vreg_cam_vio>;
+		avdd-supply = <&vreg_cam_avdd1>;
+
+		orientation = <1>;
+		rotation = <270>;
+
+		port {
+			cam_depth_out: endpoint {
+				data-lanes = <1>;
+				link-frequencies = /bits/ 64 <336000000>;
+				remote-endpoint = <&camss_depth_in>;
 			};
 		};
 	};
 };
 
 &camss {
+	vdd-csiphy-0p9-supply = <&pm6125_l4>;
+	vdd-csiphy-1p2-supply = <&pm6125_l18>;
 	status = "okay";
 
 	ports {
-		port@0 {
-			csiphy0_ep: endpoint {
-				data-lanes = <1 2 3 4>;
-				remote-endpoint = <&s5kjn1_ep>;
+		/* Two one-lane cameras, each with its own clock lane */
+		port@1 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			camss_depth_in: endpoint@0 {
+				reg = <0>;
+				data-lanes = <0>;
+				remote-endpoint = <&cam_depth_out>;
+			};
+
+			camss_macro_in: endpoint@1 {
+				reg = <1>;
+				clock-lanes = <3>;
+				data-lanes = <2>;
+				remote-endpoint = <&cam_macro_out>;
+			};
+		};
+
+		/* Behind cam_csi_mux_sel's switch */
+		port@2 {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			camss_ultrawide_in: endpoint@0 {
+				reg = <0>;
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&cam_ultrawide_out>;
+			};
+
+			camss_front_in: endpoint@1 {
+				reg = <1>;
+				data-lanes = <0 1 2 3>;
+				remote-endpoint = <&cam_front_out>;
 			};
 		};
 	};
 };
-
 
 &venus {
 	firmware-name = "qcom/sm6225/XIAOMI/SPESN/venus.mbn";
