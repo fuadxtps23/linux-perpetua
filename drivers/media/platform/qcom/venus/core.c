@@ -1384,11 +1384,12 @@ static const struct venus_resources sm7250_res = {
 /*
  * SM6225 has the same AR50_LITE core. Its phones ship only OEM-signed
  * firmware of their own, older than QCM2290's minimum: the Moto G42's
- * VIDEO.VE.6.0-00051. That firmware decodes, but encodes only with secure
- * buffers, so the encoder needs QCM2290's minimum.
+ * VIDEO.VE.6.0-00051, the Redmi Note 11's VIDEO.VE.6.0-00049. The Moto's
+ * decodes, but encodes only with secure buffers, so the encoder needs
+ * QCM2290's minimum.
  */
 static const struct firmware_version sm6225_min_fw = {
-	.major = 6, .minor = 0, .rev = 51,
+	.major = 6, .minor = 0, .rev = 49,
 };
 
 static const struct venus_resources sm6225_res = {
