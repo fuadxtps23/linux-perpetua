@@ -120,6 +120,11 @@ struct bq25890_device {
 	struct delayed_work pump_express_work;
 	unsigned long usb_event;
 
+	/* D+/D- mux: high routes them to the charger, low to the SoC */
+	struct gpio_desc *usb_switch;
+	struct delayed_work dpdm_work;
+	bool dpdm_done;
+
 	struct regmap *rmap;
 	struct regmap_field *rmap_fields[F_MAX_FIELDS];
 
@@ -872,6 +877,64 @@ static int bq25890_get_chip_state(struct bq25890_device *bq,
 	return 0;
 }
 
+static void bq25890_queue_dpdm(struct bq25890_device *bq)
+{
+	if (bq->usb_switch)
+		queue_delayed_work(system_freezable_wq, &bq->dpdm_work,
+				   msecs_to_jiffies(300));
+}
+
+/*
+ * With the mux on the SoC side the chip sees no D+/D-, so it can neither tell
+ * the adapter type nor ask a Quick Charge brick for 9 V. Detect once per
+ * plug-in, and leave the lines with the charger only for a wall adapter: a
+ * Quick Charge brick drops back to 5 V when they are let go.
+ */
+static void bq25890_dpdm_work(struct work_struct *data)
+{
+	struct bq25890_device *bq =
+		container_of(data, struct bq25890_device, dpdm_work.work);
+	int ret;
+
+	if (bq25890_field_read(bq, F_PG_STAT) != 1 ||
+	    bq25890_field_read(bq, F_OTG_CFG) != 0) {
+		gpiod_set_value_cansleep(bq->usb_switch, 0);
+		bq->dpdm_done = false;
+		return;
+	}
+
+	/* The detection itself may toggle PG_STAT: do not start over */
+	if (bq->dpdm_done)
+		return;
+	bq->dpdm_done = true;
+
+	gpiod_set_value_cansleep(bq->usb_switch, 1);
+	msleep(300);
+
+	ret = bq25890_field_write(bq, F_FORCE_DPM, 1);
+	if (ret < 0)
+		goto release;
+
+	/*
+	 * The SYV690 clears FORCE_DPDM before the result is in, and VBUS_STAT
+	 * reads 0 until then: wait for the result itself.
+	 */
+	msleep(100);
+	if (read_poll_timeout(bq25890_field_read, ret, ret, 50000, 4000000,
+			      false, bq, F_VBUS_STAT))
+		dev_warn(bq->dev, "D+/D- detection timed out\n");
+	dev_info(bq->dev, "D+/D- detection: VBUS_STAT=%d\n", ret);
+	if (ret == BQ25890_VBUS_DCP || ret == BQ25890_VBUS_HVDCP)
+		goto update;
+
+release:
+	gpiod_set_value_cansleep(bq->usb_switch, 0);
+update:
+	mutex_lock(&bq->lock);
+	__bq25890_handle_irq(bq);
+	mutex_unlock(&bq->lock);
+}
+
 static irqreturn_t __bq25890_handle_irq(struct bq25890_device *bq)
 {
 	bool adc_conv_rate, new_adc_conv_rate;
@@ -906,6 +969,9 @@ static irqreturn_t __bq25890_handle_irq(struct bq25890_device *bq)
 		if (ret < 0)
 			goto error;
 	}
+
+	if (new_state.online != bq->state.online)
+		bq25890_queue_dpdm(bq);
 
 	bq->state = new_state;
 
@@ -1053,6 +1119,20 @@ static int bq25890_hw_init(struct bq25890_device *bq)
 			dev_dbg(bq->dev, "Enabling auto DPDM failed %d\n", ret);
 			return ret;
 		}
+	}
+
+	if (bq->usb_switch) {
+		/*
+		 * ICO settles far below what the adapter can give on a lossy
+		 * cable; VINDPM already protects the input. On the SYV690 a
+		 * clear MAXC_EN limits Quick Charge to 9 V instead of 12 V.
+		 */
+		ret = bq25890_field_write(bq, F_ICO_EN, 0);
+		if (ret < 0)
+			return ret;
+		ret = bq25890_field_write(bq, F_MAXC_EN, 0);
+		if (ret < 0)
+			return ret;
 	}
 
 	/* initialize currents/voltages and other parameters */
@@ -1544,6 +1624,10 @@ static int bq25890_fw_probe(struct bq25890_device *bq)
 	init->boostf = device_property_read_bool(bq->dev, "ti,boost-low-freq");
 	bq->enable_auto_dpdm = device_property_read_bool(bq->dev, "ti,enable-auto-dpdm");
 
+	bq->usb_switch = devm_gpiod_get_optional(bq->dev, "usb-switch", GPIOD_OUT_LOW);
+	if (IS_ERR(bq->usb_switch))
+		return PTR_ERR(bq->usb_switch);
+
 	return 0;
 }
 
@@ -1552,6 +1636,7 @@ static void bq25890_non_devm_cleanup(void *data)
 	struct bq25890_device *bq = data;
 
 	cancel_delayed_work_sync(&bq->pump_express_work);
+	cancel_delayed_work_sync(&bq->dpdm_work);
 
 	if (bq->id >= 0) {
 		mutex_lock(&bq25890_id_mutex);
@@ -1576,6 +1661,7 @@ static int bq25890_probe(struct i2c_client *client)
 
 	mutex_init(&bq->lock);
 	INIT_DELAYED_WORK(&bq->pump_express_work, bq25890_pump_express_work);
+	INIT_DELAYED_WORK(&bq->dpdm_work, bq25890_dpdm_work);
 
 	bq->rmap = devm_regmap_init_i2c(client, &bq25890_regmap_config);
 	if (IS_ERR(bq->rmap))
@@ -1644,6 +1730,9 @@ static int bq25890_probe(struct i2c_client *client)
 		bq->usb_nb.notifier_call = bq25890_usb_notifier;
 		usb_register_notifier(bq->usb_phy, &bq->usb_nb);
 	}
+
+	/* An adapter plugged in before boot raises no interrupt */
+	bq25890_queue_dpdm(bq);
 
 	return 0;
 }
@@ -1714,6 +1803,8 @@ static int bq25890_resume(struct device *dev)
 		if (ret < 0)
 			goto unlock;
 	}
+
+	bq25890_queue_dpdm(bq);
 
 	/* signal userspace, maybe state changed while suspended */
 	power_supply_changed(bq->charger);
