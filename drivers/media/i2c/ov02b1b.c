@@ -684,6 +684,25 @@ static int ov02b1b_set_ctrl(struct v4l2_ctrl *ctrl)
 	return ret;
 }
 
+static int ov02b1b_get_selection(struct v4l2_subdev *sd,
+				 const struct v4l2_subdev_client_info *ci,
+				 struct v4l2_subdev_state *state,
+				 struct v4l2_subdev_selection *sel)
+{
+	switch (sel->target) {
+	case V4L2_SEL_TGT_CROP:
+	case V4L2_SEL_TGT_CROP_DEFAULT:
+	case V4L2_SEL_TGT_CROP_BOUNDS:
+		sel->r.left = 0;
+		sel->r.top = 0;
+		sel->r.width = supported_modes[0].width;
+		sel->r.height = supported_modes[0].height;
+		return 0;
+	default:
+		return -EINVAL;
+	}
+}
+
 static const struct v4l2_subdev_video_ops ov02b1b_video_ops = {
 	.s_stream = ov02b1b_s_stream,
 };
@@ -693,6 +712,7 @@ static const struct v4l2_subdev_pad_ops ov02b1b_pad_ops = {
 	.enum_frame_size = ov02b1b_enum_frame_sizes,
 	.get_fmt = ov02b1b_get_fmt,
 	.set_fmt = ov02b1b_set_fmt,
+	.get_selection = ov02b1b_get_selection,
 };
 
 static const struct v4l2_subdev_ops ov02b1b_subdev_ops = {
@@ -715,6 +735,7 @@ static const struct v4l2_ctrl_ops ov02b1b_ctrl_ops = {
 static int ov02b1b_initialize_controls(struct ov02b1b *ov02b1b)
 {
 	const struct ov02b1b_mode *mode;
+	struct v4l2_fwnode_device_properties props;
 	struct v4l2_ctrl_handler *handler;
 	struct v4l2_ctrl *ctrl;
 	s64 exposure_max;
@@ -725,7 +746,12 @@ static int ov02b1b_initialize_controls(struct ov02b1b *ov02b1b)
 
 	handler = &ov02b1b->ctrl_handler;
 	mode = ov02b1b->cur_mode;
-	ret = v4l2_ctrl_handler_init(handler, 7);
+
+	ret = v4l2_fwnode_device_parse(ov02b1b->dev, &props);
+	if (ret)
+		return ret;
+
+	ret = v4l2_ctrl_handler_init(handler, 9);
 	if (ret)
 		return ret;
 
@@ -762,6 +788,7 @@ static int ov02b1b_initialize_controls(struct ov02b1b *ov02b1b)
 			  OV02B1B_GAIN_MAX, OV02B1B_GAIN_STEP,
 			  OV02B1B_GAIN_DEFAULT);
 
+	v4l2_ctrl_new_fwnode_properties(handler, &ov02b1b_ctrl_ops, &props);
 
 	if (handler->error) {
 		ret = handler->error;
