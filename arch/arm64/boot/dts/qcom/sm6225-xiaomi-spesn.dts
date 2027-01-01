@@ -1689,6 +1689,7 @@
 
 
 &venus {
+	firmware-name = "qcom/sm6225/XIAOMI/SPESN/venus.mbn";
 	status = "okay";
 };
 
