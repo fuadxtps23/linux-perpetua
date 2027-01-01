@@ -349,6 +349,15 @@ config BATTERY_WM97XX
 	help
 	  Say Y to enable support for battery measured by WM97xx aux port.
 
+config FUEL_GAUGE_SM5602
+	tristate "Silicon Mitus SM5602 fuel gauge (Xiaomi)"
+	depends on I2C && OF
+	depends on BATTERY_SM5602=n
+	help
+	  Driver for the SM5602 fuel gauge in Xiaomi phones. It takes the
+	  battery model from the device tree ("sm,sm5602") and registers the
+	  "bms" supply that the NOPMI charging policy waits for.
+
 config BATTERY_SM5602
 	tristate "Silicon Mitus SM5602 fuel gauge"
 	depends on I2C
