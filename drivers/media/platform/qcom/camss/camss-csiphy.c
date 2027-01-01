@@ -879,6 +879,20 @@ static int csiphy_link_setup(struct media_entity *entity,
 		csiphy->cfg.csid_id = csid->id;
 	}
 
+	if ((local->flags & MEDIA_PAD_FL_SINK) &&
+	    (flags & MEDIA_LNK_FL_ENABLED)) {
+		struct csiphy_device *csiphy =
+			v4l2_get_subdevdata(media_entity_to_v4l2_subdev(entity));
+
+		/* The CSID took the lanes of the sensor linked before it */
+		if (media_pad_remote_pad_first(local) ||
+		    media_pad_remote_pad_first(&csiphy->pads[MSM_CSIPHY_PAD_SRC]))
+			return -EBUSY;
+
+		csiphy->cfg.csi2 =
+			v4l2_get_subdev_hostdata(media_entity_to_v4l2_subdev(remote->entity));
+	}
+
 	return 0;
 }
 

@@ -5725,6 +5725,10 @@ static int camss_parse_ports(struct camss *camss)
 		ret = camss_parse_endpoint_node(dev, ep, csd, lane_base);
 		if (ret < 0)
 			return ret;
+
+		if (csd->interface.csiphy_id >= camss->res->csiphy_num)
+			return -EINVAL;
+		camss->csiphy[csd->interface.csiphy_id].num_sensors++;
 	}
 
 	return 0;
@@ -6179,11 +6183,16 @@ static int camss_subdev_notifier_bound(struct v4l2_async_notifier *async,
 	struct csiphy_device *csiphy = &camss->csiphy[id];
 
 	struct media_entity *sensor = &subdev->entity;
+	u32 flags = MEDIA_LNK_FL_IMMUTABLE | MEDIA_LNK_FL_ENABLED;
 	unsigned int i;
 	int ret;
 
-	csiphy->cfg.csi2 = &csd->interface.csi2;
-	subdev->host_priv = csiphy;
+	/* Sensors that share a CSIPHY are switched by their links */
+	if (csiphy->num_sensors > 1)
+		flags = csiphy->cfg.csi2 ? 0 : MEDIA_LNK_FL_ENABLED;
+	if (flags)
+		csiphy->cfg.csi2 = &csd->interface.csi2;
+	v4l2_set_subdev_hostdata(subdev, &csd->interface.csi2);
 
 	/*
 	 * Link the sensor and give it its nodes now, rather than once every
@@ -6200,8 +6209,7 @@ static int camss_subdev_notifier_bound(struct v4l2_async_notifier *async,
 	}
 
 	ret = media_create_pad_link(sensor, i, &csiphy->subdev.entity,
-				    MSM_CSIPHY_PAD_SINK,
-				    MEDIA_LNK_FL_IMMUTABLE | MEDIA_LNK_FL_ENABLED);
+				    MSM_CSIPHY_PAD_SINK, flags);
 	if (ret < 0) {
 		camss_link_err(camss, sensor->name, csiphy->subdev.entity.name,
 			       ret);

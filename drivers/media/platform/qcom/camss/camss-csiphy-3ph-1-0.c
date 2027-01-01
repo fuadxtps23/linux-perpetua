@@ -1257,6 +1257,49 @@ csiphy_lane_regs lane_regs_sm6225[] = {
 	{0x0884, 0x01, 0x00, CSIPHY_DEFAULT_PARAMS},
 };
 
+/* Downstream csiphy_2ph_v1_2_1_combo_mode_reg: a second sensor on lanes 2 and 3 */
+static const struct
+csiphy_lane_regs lane_regs_sm6225_combo[] = {
+	/* data lane 2 */
+	{0x0430, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0b00, 0x05, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0b08, 0x10, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0b04, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0b04, 0x07, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0404, 0x0c, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x042c, 0x01, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0434, 0x07, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0410, 0x02, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x041c, 0x08, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x043c, 0xb8, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0408, 0x10, 0x00, CSIPHY_SETTLE_CNT_LOWER_BYTE},
+	{0x0400, 0x8d, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0438, 0xfe, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0414, 0x80, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0428, 0x0a, 0x00, CSIPHY_DEFAULT_PARAMS},
+	/* lane 3 as the clock lane */
+	{0x0630, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0c00, 0x05, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0c08, 0x10, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0c04, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0c04, 0x07, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0604, 0x0c, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x062c, 0x01, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0634, 0x07, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0610, 0x02, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x061c, 0x08, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x063c, 0xb8, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0608, 0x10, 0x00, CSIPHY_SETTLE_CNT_LOWER_BYTE},
+	{0x0600, 0x80, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x060c, 0xa5, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0638, 0x1f, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0614, 0x80, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0628, 0x0e, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0624, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0800, 0x00, 0x00, CSIPHY_DEFAULT_PARAMS},
+	{0x0884, 0x01, 0x00, CSIPHY_DEFAULT_PARAMS},
+};
+
 /*
  * GEN2 2.1.3 2PH DPHY mode, SM8475.
  *
@@ -2432,6 +2475,14 @@ static bool csiphy_is_gen2(u32 version)
 	return ret;
 }
 
+/* One data lane on lane 2, clocked by lane 3: clock-lanes = <3> */
+static bool csiphy_is_combo(struct csiphy_device *csiphy,
+			    const struct csiphy_lanes_cfg *c)
+{
+	return csiphy->camss->res->version == CAMSS_6225 &&
+	       c->phy_cfg == V4L2_MBUS_CSI2_DPHY && c->clk.pos == 3;
+}
+
 static void csiphy_lanes_enable(struct csiphy_device *csiphy,
 				struct csiphy_config *cfg,
 				s64 link_freq, u8 lane_mask)
@@ -2464,7 +2515,10 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
 		}
 		break;
 	case CAMSS_6225:
-		if (c->phy_cfg == V4L2_MBUS_CSI2_DPHY) {
+		if (csiphy_is_combo(csiphy, c)) {
+			regs->lane_regs = &lane_regs_sm6225_combo[0];
+			regs->lane_array_size = ARRAY_SIZE(lane_regs_sm6225_combo);
+		} else if (c->phy_cfg == V4L2_MBUS_CSI2_DPHY) {
 			regs->lane_regs = &lane_regs_sm6225[0];
 			regs->lane_array_size = ARRAY_SIZE(lane_regs_sm6225);
 		} else if (c->phy_cfg == V4L2_MBUS_CSI2_CPHY) {
@@ -2608,6 +2662,10 @@ static void csiphy_lanes_enable(struct csiphy_device *csiphy,
 		settle_cnt = cfg->csi2->settle_cnt;
 
 	val = csiphy_get_lane_mask(c);
+	if (csiphy_is_combo(csiphy, c)) {
+		val &= ~CSIPHY_3PH_CMN_CSI_COMMON_CTRL5_CLK_ENABLE;
+		val |= BIT(c->clk.pos * 2);
+	}
 	writel_relaxed(val, csiphy->base +
 		       CSIPHY_3PH_CMN_CSI_COMMON_CTRLn(regs->offset, 5));
 
