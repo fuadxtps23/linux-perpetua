@@ -193,8 +193,8 @@
 				"TX SWR_INPUT0", "ADC1_OUTPUT",
 				"TX SWR_INPUT4", "ADC2_OUTPUT",
 
-				"SpkrLeft IN", "AUX PGA",
-				"SpkrRight IN", "EAR PGA";
+				"SpkrLeft IN", "AUX",
+				"SpkrRight IN", "EAR";
 
 		aux-devs = <&left_spkr &right_spkr>;
 
@@ -458,6 +458,12 @@
 			 <&vamacro>;
 		clock-names = "mclk", "npl", "dcodec", "fsgen";
 		clock-output-names = "mclk";
+
+		/*
+		 * Stock qcom,chip-wakeup-reg = <0x3ca04c>, maskbit 0: lets the
+		 * codec wake swr0 while it is clock-stopped, for headphone plugs.
+		 */
+		qcom,swr-wakeup-tcsr = <&tcsr_regs 0xa04c 0>;
 		status = "okay";
 	};
 
@@ -483,9 +489,9 @@
 		status = "okay";
 	};
 
-	lpasscc: clock-controller@a7ec000 {
+	lpasscc: clock-controller@a7e0000 {
 		compatible = "qcom,sm6115-lpasscc";
-		reg = <0x0 0x0a7ec000 0x0 0x1000>;
+		reg = <0x0 0x0a7e0000 0x0 0x12000>;
 		#reset-cells = <1>;
 
 		status = "okay";
@@ -500,8 +506,11 @@
 		vdd-rxtx-supply = <&pm6125_l9>;
 		vdd-px-supply = <&pm6125_l9>;
 		qcom,micbias1-microvolt = <1800000>;
-		qcom,micbias2-microvolt = <1800000>;
+		qcom,micbias2-microvolt = <2700000>; /* stock */
 		qcom,micbias3-microvolt = <1800000>;
+		/* Stock's headset button thresholds (bengal.c def_wcd_mbhc_cal) */
+		qcom,mbhc-buttons-vthreshold-microvolt = <75000 225000 450000 500000
+							  500000 500000 500000 500000>;
 		qcom,rx-device = <&wcd937x_rx>;
 		qcom,tx-device = <&wcd937x_tx>;
 		#sound-dai-cells = <1>;
@@ -556,11 +565,11 @@
 
 			/*
 			 * WCD9370 TX Port 1 (ADC1)               <=> SWR Port 1
-			 * WCD9370 TX Port 2 (ADC2, 3)            <=> SWR Port 1
-			 * WCD9370 TX Port 3 (DMIC0,1,2,3 & MBHC) <=> SWR Port 2
+			 * WCD9370 TX Port 2 (ADC2, 3)            <=> SWR Port 2
+			 * WCD9370 TX Port 3 (DMIC0,1,2,3 & MBHC) <=> SWR Port 3
 			 * WCD9370 TX Port 4 (DMIC4,5,6,7)        <=> SWR Port 3
 			 */
-			qcom,tx-port-mapping = <1 1 2 3>;
+			qcom,tx-port-mapping = <1 2 3 3>;
 
 			/*
 			 * Static channel mapping between slave and master tx
@@ -569,7 +578,7 @@
 			 * dmic2, dmic3, dmic4, dmic5, dmic6, dmic7.
 			 */
 			qcom,tx-channel-mapping = /bits/ 8
-			<1 2 1 1 2 3 3 4 1 2 3 4>;
+			<1 1 2 1 2 3 3 4 1 2 3 4>;
 		};
 	};
 
