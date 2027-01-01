@@ -1711,6 +1711,14 @@ static void vdec_inst_init(struct venus_inst *inst)
 	inst->fps = 30;
 	inst->timeperframe.numerator = 1;
 	inst->timeperframe.denominator = 30;
+	/*
+	 * Players rarely call S_PARM. At 30 fps AR50_LITE stays at its lowest
+	 * clock, too slow for 1080p60: assume 60 until told otherwise.
+	 */
+	if (IS_AR50_LITE(inst->core)) {
+		inst->fps = 60;
+		inst->timeperframe.denominator = 60;
+	}
 	inst->opb_buftype = HFI_BUFFER_OUTPUT;
 }
 
