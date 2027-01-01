@@ -2402,7 +2402,7 @@ static int swrm_runtime_resume(struct device *dev)
 
 err_clk:
 	dev_err(dev, "runtime resume failed: %d\n", ret);
-	disable_irq(ctrl->irq);
+	disable_irq_nosync(ctrl->irq);
 	clk_disable_unprepare(ctrl->hclk);
 	if (wake_irq_disabled)
 		qcom_swrm_unmask_wake_irq(ctrl);
@@ -2455,7 +2455,12 @@ static int swrm_runtime_suspend(struct device *dev)
 		}
 	}
 
-	disable_irq(ctrl->irq);
+	/*
+	 * Do not wait for the handler: on a slave alert it resumes the slave,
+	 * and so this controller, which waits for this suspend to finish. It
+	 * holds its own reference on the clock.
+	 */
+	disable_irq_nosync(ctrl->irq);
 	clk_disable_unprepare(ctrl->hclk);
 
 	usleep_range(300, 305);
