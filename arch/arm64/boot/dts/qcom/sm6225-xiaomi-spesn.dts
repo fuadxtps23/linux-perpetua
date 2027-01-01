@@ -5,6 +5,7 @@
 
 /dts-v1/;
 
+#include <dt-bindings/leds/common.h>
 #include <dt-bindings/usb/pd.h>
 #include <dt-bindings/sound/qcom,q6afe.h>
 #include <dt-bindings/sound/qcom,q6asm.h>
@@ -53,6 +54,24 @@
 			debounce-interval = <15>;
 			linux,can-disable;
 			wakeup-source;
+		};
+	};
+
+	/*
+	 * The rear flash LED's driver has two inputs: this one lights it at
+	 * torch level, for as long as it is high. PM6125 GPIO2 is the brighter
+	 * flash level, which has no timeout of its own, so it is left low.
+	 */
+	leds {
+		compatible = "gpio-leds";
+		pinctrl-0 = <&torch_default>;
+		pinctrl-names = "default";
+
+		led-torch {
+			function = LED_FUNCTION_TORCH;
+			color = <LED_COLOR_ID_WHITE>;
+			gpios = <&tlmm 85 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
 		};
 	};
 
@@ -707,6 +726,30 @@
 };
 
 &tlmm {
+	ir_spi_default: ir-spi-default-state {
+		pins = "gpio0", "gpio1", "gpio2", "gpio3";
+		function = "qup0";
+		drive-strength = <6>;
+		bias-disable;
+	};
+
+	/* Low, so that the LED is dark between transmissions */
+	ir_spi_sleep: ir-spi-sleep-state {
+		pins = "gpio0", "gpio1", "gpio2", "gpio3";
+		function = "gpio";
+		drive-strength = <6>;
+		bias-pull-down;
+		output-low;
+	};
+
+	torch_default: torch-default-state {
+		pins = "gpio85";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-down;
+		output-low;
+	};
+
 	vibrator_enable_default: vibrator-enable-default-state {
 		pins = "gpio36";
 		function = "gpio";
@@ -933,8 +976,19 @@
 	status = "okay";
 };
 
+/* Only the infrared LED, on MOSI: stock writes its waveform to spidev0.1 */
 &spi0 {
+	pinctrl-0 = <&ir_spi_default>;
+	pinctrl-1 = <&ir_spi_sleep>;
+	pinctrl-names = "default", "sleep";
 	status = "okay";
+
+	irled@1 {
+		compatible = "ir-spi-led";
+		reg = <1>;
+		spi-max-frequency = <1000000>;
+		duty-cycle = /bits/ 8 <50>;
+	};
 };
 
 &i2c4 {
